@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Tuka – Ein islamisches 3D-VR-Abenteuer für Kinder der Aplerbecker Grundschule in Dortmund" />
+  <title>Tuka 🌙 – Islamisches Werte-Abenteuer</title>
+
+  <!-- A-Frame VR Framework -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <!-- Game Data -->
+  <script src="src/data/values.js"></script>
+  <!-- Styles -->
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     WELCOME SCREEN
+═══════════════════════════════════════════════ -->
+<div id="welcome-screen">
+  <div class="welcome-logo">🌙</div>
+  <h1 class="welcome-title">Tuka</h1>
+  <p class="welcome-arabic">تعلَم القيم الإسلامية</p>
+  <p class="welcome-subtitle">
+    Entdecke die islamischen Werte in einem 3D-Abenteuer –
+    erkunde die Viertel <strong>Sölde</strong> und <strong>Applerbeck</strong>
+    und sammle Weisheitskarten!
+  </p>
+  <p class="welcome-location">
+    <span>🏫 Aplerbecker Grundschule</span>
+    <span>📍 Dortmund</span>
+  </p>
+
+  <div class="value-preview">
+    <div class="preview-badge">✨ Ehrlichkeit</div>
+    <div class="preview-badge">💚 Barmherzigkeit</div>
+    <div class="preview-badge">🌙 Geduld</div>
+    <div class="preview-badge">🌟 Dankbarkeit</div>
+    <div class="preview-badge">💙 Respekt</div>
+    <div class="preview-badge">🔑 Vertrauen</div>
+  </div>
+
+  <div class="name-input-group" style="margin-top:28px">
+    <input
+      id="player-name-input"
+      type="text"
+      placeholder="Dein Name..."
+      maxlength="24"
+      autocomplete="off"
+      onkeydown="if(event.key==='Enter') startGame()"
+    />
+    <button class="btn-start" onclick="startGame()">Abenteuer starten! 🚀</button>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     HUD (Heads-Up Display)
+═══════════════════════════════════════════════ -->
+<div id="hud">
+  <div class="hud-card">
+    <span class="hud-label">⭐ XP</span>
+    <span class="hud-value" id="hud-xp">0</span>
+    <div class="xp-bar-container">
+      <div id="xp-bar-fill"></div>
+    </div>
+  </div>
+  <div class="hud-card">
+    <span class="hud-label">Level</span>
+    <span class="hud-value" id="hud-level">1</span>
+  </div>
+  <div class="hud-card">
+    <span class="hud-label">🌟 Werte</span>
+    <span class="hud-value" id="hud-collected">0/6</span>
+  </div>
+  <button class="hud-btn" onclick="toggleCollection()">📖 Sammlung</button>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast"></div>
+
+
+<!-- ═══════════════════════════════════════════════
+     ENCOUNTER PANEL
+═══════════════════════════════════════════════ -->
+<div id="encounter-panel">
+  <div class="encounter-box">
+    <div id="enc-header">
+      <span class="enc-emoji-large" id="enc-emoji">✨</span>
+      <div class="enc-title-group">
+        <h2 id="enc-name">Wert</h2>
+        <span class="arabic" id="enc-arabic">عربي</span>
+      </div>
+    </div>
+
+    <div class="encounter-body">
+      <div class="enc-section">
+        <p id="enc-desc"></p>
+      </div>
+
+      <div class="enc-section">
+        <div class="enc-hadith" id="enc-hadith"></div>
+      </div>
+
+      <div class="enc-section">
+        <span class="enc-question-label">❓ Frage:</span>
+        <p id="enc-question" style="color:var(--text); font-weight:600; font-size:1rem; margin-bottom:14px;"></p>
+        <div id="enc-answers"></div>
+      </div>
+
+      <div id="enc-feedback" class="feedback"></div>
+
+      <div class="enc-actions">
+        <button class="btn-close-enc" onclick="closeEncounterPanel()">✖ Schließen</button>
+        <button id="enc-continue-btn" onclick="continueAfterEncounter()">Weiter ➡️</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     COLLECTION PANEL
+═══════════════════════════════════════════════ -->
+<div id="collection-panel">
+  <div class="collection-box">
+    <h2>🌟 Deine Werte-Sammlung</h2>
+    <div id="collection-grid"></div>
+    <div class="collection-footer">
+      <button class="btn-close-col" onclick="closeCollection()">✖ Schließen</button>
+      <button class="btn-reset" onclick="resetGame()">🔄 Neu starten</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     MINIMAP
+═══════════════════════════════════════════════ -->
+<div id="minimap">
+  <canvas id="minimap-canvas" width="160" height="160"></canvas>
+  <p class="minimap-label">🗺 Aplerbeck / Sölde</p>
+</div>
+
+<!-- Controls hint -->
+<div id="controls-hint">
+  🖱️ Maus + WASD bewegen | Annähern = Begegnung | 📖 Sammlung oben rechts
+</div>
+
+
+<!-- ═══════════════════════════════════════════════
+     3D / VR SCENE (A-Frame)
+═══════════════════════════════════════════════ -->
+<a-scene
+  id="aframe-scene"
+  fog="type: linear; color: #87CEEB; near: 20; far: 80"
+  loading-screen="backgroundColor: #0d1f0d; dotsColor: #27ae60"
+  vr-mode-ui="enabled: true"
+  renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
+>
+
+  <!-- === ASSETS === -->
+  <a-assets>
+    <a-mixin id="tree-trunk"
+      geometry="primitive: cylinder; height: 1.5; radius: 0.12"
+      material="color: #5D4037; roughness: 0.9"></a-mixin>
+    <a-mixin id="tree-leaves"
+      geometry="primitive: cone; height: 2; radius-bottom: 1; radius-top: 0"
+      material="color: #388E3C; roughness: 0.8"></a-mixin>
+    <a-mixin id="lamp-post"
+      geometry="primitive: cylinder; height: 3; radius: 0.05"
+      material="color: #424242; metalness: 0.8; roughness: 0.2"></a-mixin>
+    <a-mixin id="lamp-head"
+      geometry="primitive: sphere; radius: 0.15"
+      material="color: #FFF9C4; emissive: #FFF176; emissiveIntensity: 0.8; roughness: 0.1"></a-mixin>
+  </a-assets>
+
+
+  <!-- === SKY & ATMOSPHERE === -->
+  <a-sky color="#87CEEB"></a-sky>
+
+  <!-- Clouds -->
+  <a-sphere position="10 20 -30" radius="5" segments-height="4" segments-width="8"
+    material="color: #FFFFFF; opacity: 0.85; transparent: true; shader: flat"></a-sphere>
+  <a-sphere position="12 21 -30" radius="3.5" segments-height="4" segments-width="8"
+    material="color: #FFFFFF; opacity: 0.85; transparent: true; shader: flat"></a-sphere>
+  <a-sphere position="-15 22 -20" radius="4" segments-height="4" segments-width="8"
+    material="color: #FFFFFF; opacity: 0.8; transparent: true; shader: flat"></a-sphere>
+  <a-sphere position="-18 23 -20" radius="3" segments-height="4" segments-width="8"
+    material="color: #FFFFFF; opacity: 0.8; transparent: true; shader: flat"></a-sphere>
+  <a-sphere position="25 20 -10" radius="4.5" segments-height="4" segments-width="8"
+    material="color: #FFFFFF; opacity: 0.82; transparent: true; shader: flat"></a-sphere>
+
+  <!-- Sun -->
+  <a-sphere position="30 35 -60" radius="3"
+    material="color: #FFF176; emissive: #FFF176; emissiveIntensity: 1; shader: flat"></a-sphere>
+
+  <!-- Lighting -->
+  <a-light type="ambient" color="#b3d9b3" intensity="0.6"></a-light>
+  <a-light type="directional" color="#FFF9E3" intensity="1.2"
+    position="30 35 -20" cast-shadow="true"></a-light>
+
+
+  <!-- === GROUND === -->
+  <!-- Main ground – grass -->
+  <a-plane
+    rotation="-90 0 0"
+    position="0 0 0"
+    width="100" height="100"
+    material="color: #4CAF50; roughness: 0.9; repeat: 20 20"
+    shadow="receive: true">
+  </a-plane>
+
+  <!-- Road – main street -->
+  <a-box position="0 0.01 -15" width="4" height="0.02" depth="50"
+    material="color: #616161; roughness: 0.8"></a-box>
+  <!-- Road markings -->
+  <a-box position="0 0.02 -5" width="0.2" height="0.02" depth="2"
+    material="color: #FFEE58; shader: flat"></a-box>
+  <a-box position="0 0.02 -10" width="0.2" height="0.02" depth="2"
+    material="color: #FFEE58; shader: flat"></a-box>
+  <a-box position="0 0.02 -15" width="0.2" height="0.02" depth="2"
+    material="color: #FFEE58; shader: flat"></a-box>
+  <a-box position="0 0.02 -20" width="0.2" height="0.02" depth="2"
+    material="color: #FFEE58; shader: flat"></a-box>
+
+  <!-- Cross road -->
+  <a-box position="-10 0.01 -15" width="30" height="0.02" depth="4"
+    material="color: #616161; roughness: 0.8"></a-box>
+
+  <!-- Sidewalks -->
+  <a-box position="2.5 0.02 -15" width="1.5" height="0.02" depth="50"
+    material="color: #9E9E9E; roughness: 0.8"></a-box>
+  <a-box position="-2.5 0.02 -15" width="1.5" height="0.02" depth="50"
+    material="color: #9E9E9E; roughness: 0.8"></a-box>
+
+
+  <!-- === APLERBECKER GRUNDSCHULE === -->
+  <!-- Main building -->
+  <a-box position="0 2 -25" width="10" height="4" depth="7"
+    material="color: #FF8F00; roughness: 0.7"
+    shadow="cast: true"></a-box>
+  <!-- Roof -->
+  <a-cone position="0 4.8 -25" radius-bottom="6.5" radius-top="0" height="2.5"
+    material="color: #E65100; roughness: 0.6"
+    shadow="cast: true"></a-cone>
+  <!-- Door -->
+  <a-box position="0 0.9 -21.4" width="1.2" height="1.8" depth="0.1"
+    material="color: #4E342E; roughness: 0.5"></a-box>
+  <!-- Windows -->
+  <a-box position="-3 2.5 -21.4" width="1.6" height="1.2" depth="0.1"
+    material="color: #B3E5FC; opacity:0.7; transparent:true; metalness:0.3"></a-box>
+  <a-box position="3 2.5 -21.4" width="1.6" height="1.2" depth="0.1"
+    material="color: #B3E5FC; opacity:0.7; transparent:true; metalness:0.3"></a-box>
+  <a-box position="-3 2.5 -28.5" width="1.6" height="1.2" depth="0.1"
+    material="color: #B3E5FC; opacity:0.7; transparent:true; metalness:0.3"></a-box>
+  <a-box position="3 2.5 -28.5" width="1.6" height="1.2" depth="0.1"
+    material="color: #B3E5FC; opacity:0.7; transparent:true; metalness:0.3"></a-box>
+  <!-- School flag -->
+  <a-cylinder position="-5.5 4 -22" radius="0.05" height="3"
+    material="color: #795548"></a-cylinder>
+  <a-box position="-4.8 5.2 -22" width="1.2" height="0.7" depth="0.05"
+    material="color: #27AE60; shader: flat"></a-box>
+  <!-- School sign -->
+  <a-box position="0 1.5 -21.3" width="5" height="0.5" depth="0.05"
+    material="color: #1565C0; shader: flat"></a-box>
+  <a-text value="Aplerbecker Grundschule"
+    position="0 1.5 -21.2"
+    align="center"
+    color="#FFFFFF"
+    width="4"
+    font="roboto"></a-text>
+
+
+  <!-- === MOSCHEE (Mosque) === -->
+  <a-box position="-20 2.5 -10" width="6" height="5" depth="6"
+    material="color: #1565C0; roughness: 0.5"
+    shadow="cast: true"></a-box>
+  <!-- Dome -->
+  <a-sphere position="-20 5.8 -10" radius="2.2" segments-height="8" segments-width="8"
+    material="color: #1976D2; roughness: 0.4"
+    shadow="cast: true"></a-sphere>
+  <!-- Minaret -->
+  <a-cylinder position="-16.5 4.5 -10" radius="0.4" height="9"
+    material="color: #1E88E5"
+    shadow="cast: true"></a-cylinder>
+  <a-cone position="-16.5 9.2 -10" radius-bottom="0.6" radius-top="0" height="1.5"
+    material="color: #FFD740"></a-cone>
+  <!-- Crescent on top of dome -->
+  <a-torus position="-20 8.2 -10" radius="0.5" radius-tubular="0.06" rotation="0 0 30"
+    material="color: #FFD740; emissive: #FFC400; emissiveIntensity: 0.3"></a-torus>
+  <!-- Mosque entrance arch -->
+  <a-torus position="-20 1.8 -7" radius="0.9" radius-tubular="0.12"
+    rotation="0 0 0" arc="180"
+    material="color: #0D47A1"></a-torus>
+  <a-box position="-20 0.75 -7" width="1.4" height="1.5" depth="0.15"
+    material="color: #4E342E"></a-box>
+  <!-- Mosque sign -->
+  <a-text value="🕌 Moschee"
+    position="-20 4.2 -7"
+    align="center" color="#FFF9C4" width="5"
+    font="roboto"></a-text>
+
+
+  <!-- === SPIELPARK SÖLDE (Park) === -->
+  <!-- Ground -->
+  <a-box position="15 0.02 -18" width="12" height="0.04" depth="12"
+    material="color: #66BB6A; roughness: 0.9"></a-box>
+  <!-- Sandbox -->
+  <a-box position="18 0.15 -16" width="3" height="0.3" depth="3"
+    material="color: #FDD835; roughness: 1"></a-box>
+  <!-- Slide -->
+  <a-box position="13 1.5 -20" width="0.5" height="3" depth="0.5"
+    material="color: #EF5350"></a-box>
+  <a-box position="14 0.75 -21" width="0.5" height="1.5" depth="3" rotation="-20 0 0"
+    material="color: #EF5350"></a-box>
+  <!-- Swing frame -->
+  <a-cylinder position="16.5 2 -19.5" radius="0.07" height="4"
+    material="color: #424242"></a-cylinder>
+  <a-cylinder position="17.5 2 -19.5" radius="0.07" height="4"
+    material="color: #424242"></a-cylinder>
+  <a-box position="17 3.9 -19.5" width="1.5" height="0.1" depth="0.1"
+    material="color: #424242"></a-box>
+  <!-- Swing seat -->
+  <a-box position="17 2.5 -19.5" width="0.6" height="0.08" depth="0.3"
+    material="color: #5D4037"></a-box>
+  <!-- Park trees -->
+  <a-cylinder position="12 0.75 -17" radius="0.12" height="1.5"
+    material="color: #5D4037"></a-cylinder>
+  <a-cone position="12 2.5 -17" radius-bottom="1" radius-top="0" height="2"
+    material="color: #2E7D32"></a-cone>
+  <a-cylinder position="19 0.75 -21" radius="0.12" height="1.5"
+    material="color: #5D4037"></a-cylinder>
+  <a-cone position="19 2.5 -21" radius-bottom="1" radius-top="0" height="2"
+    material="color: #388E3C"></a-cone>
+  <a-cylinder position="20 0.75 -16" radius="0.12" height="1.5"
+    material="color: #5D4037"></a-cylinder>
+  <a-cone position="20 2.5 -16" radius-bottom="1" radius-top="0" height="2"
+    material="color: #2E7D32"></a-cone>
+  <!-- Park sign -->
+  <a-text value="🌳 Spielpark Sölde"
+    position="15 2 -13"
+    align="center" color="#1B5E20" width="5"
+    font="roboto"></a-text>
+
+
+  <!-- === BÜCHEREI (Library) === -->
+  <a-box position="-12 1.5 -25" width="7" height="3" depth="5"
+    material="color: #7B1FA2; roughness: 0.6"
+    shadow="cast: true"></a-box>
+  <!-- Roof -->
+  <a-box position="-12 3.1 -25" width="7.5" height="0.3" depth="5.5"
+    material="color: #6A1B9A; roughness: 0.5"></a-box>
+  <!-- Door -->
+  <a-box position="-12 0.75 -22.4" width="1.0" height="1.5" depth="0.1"
+    material="color: #4A148C"></a-box>
+  <!-- Windows -->
+  <a-box position="-9.5 1.8 -22.4" width="1.4" height="1" depth="0.1"
+    material="color: #E1BEE7; opacity:0.6; transparent:true"></a-box>
+  <a-box position="-14.5 1.8 -22.4" width="1.4" height="1" depth="0.1"
+    material="color: #E1BEE7; opacity:0.6; transparent:true"></a-box>
+  <!-- Library sign -->
+  <a-text value="📚 Bücherei"
+    position="-12 2 -22.3"
+    align="center" color="#F3E5F5" width="4"
+    font="roboto"></a-text>
+
+
+  <!-- === HOUSES (Neighborhood) === -->
+  <!-- House 1 -->
+  <a-box position="8 1.5 -5" width="5" height="3" depth="4"
+    material="color: #EF9A9A; roughness: 0.7"
+    shadow="cast: true"></a-box>
+  <a-cone position="8 3.5 -5" radius-bottom="3.2" radius-top="0" height="1.8"
+    material="color: #C62828; roughness: 0.6"
+    shadow="cast: true"></a-cone>
+  <a-box position="8 0.75 -3.1" width="1" height="1.5" depth="0.1"
+    material="color: #5D4037"></a-box>
+  <!-- House 1 window -->
+  <a-box position="9.5 1.8 -3.1" width="1.2" height="1" depth="0.1"
+    material="color: #B3E5FC; opacity:0.7; transparent:true"></a-box>
+
+  <!-- House 2 -->
+  <a-box position="-7 1.5 -5" width="4.5" height="3" depth="4"
+    material="color: #FFCC80; roughness: 0.7"
+    shadow="cast: true"></a-cone>
+  <a-cone position="-7 3.5 -5" radius-bottom="3" radius-top="0" height="1.8"
+    material="color: #E65100; roughness: 0.6"></a-cone>
+  <a-box position="-7 0.75 -3.1" width="1" height="1.5" depth="0.1"
+    material="color: #5D4037"></a-box>
+
+  <!-- House 3 -->
+  <a-box position="-7 1.5 -32" width="5" height="3" depth="4"
+    material="color: #B2DFDB; roughness: 0.7"
+    shadow="cast: true"></a-box>
+  <a-cone position="-7 3.5 -32" radius-bottom="3.2" radius-top="0" height="1.8"
+    material="color: #00796B; roughness: 0.6"></a-cone>
+  <a-box position="-7 0.75 -30.1" width="1" height="1.5" depth="0.1"
+    material="color: #5D4037"></a-box>
+
+  <!-- House 4 -->
+  <a-box position="8 1.5 -32" width="5" height="3" depth="4"
+    material="color: #CE93D8; roughness: 0.7"
+    shadow="cast: true"></a-box>
+  <a-cone position="8 3.5 -32" radius-bottom="3.2" radius-top="0" height="1.8"
+    material="color: #6A1B9A; roughness: 0.6"></a-cone>
+  <a-box position="8 0.75 -30.1" width="1" height="1.5" depth="0.1"
+    material="color: #5D4037"></a-box>
+
+
+  <!-- === STREET TREES === -->
+  <a-cylinder position="-3.5 0.75 -3" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="-3.5 2.5 -3" radius-bottom="1" radius-top="0" height="2" material="color: #388E3C"></a-cone>
+  <a-cylinder position="-3.5 0.75 -8" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="-3.5 2.5 -8" radius-bottom="1" radius-top="0" height="2" material="color: #2E7D32"></a-cone>
+  <a-cylinder position="-3.5 0.75 -13" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="-3.5 2.5 -13" radius-bottom="1" radius-top="0" height="2" material="color: #33691E"></a-cone>
+  <a-cylinder position="-3.5 0.75 -20" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="-3.5 2.5 -20" radius-bottom="1" radius-top="0" height="2" material="color: #388E3C"></a-cone>
+
+  <a-cylinder position="3.5 0.75 -3" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="3.5 2.5 -3" radius-bottom="1" radius-top="0" height="2" material="color: #388E3C"></a-cone>
+  <a-cylinder position="3.5 0.75 -8" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="3.5 2.5 -8" radius-bottom="1" radius-top="0" height="2" material="color: #2E7D32"></a-cone>
+  <a-cylinder position="3.5 0.75 -13" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="3.5 2.5 -13" radius-bottom="1" radius-top="0" height="2" material="color: #33691E"></a-cone>
+  <a-cylinder position="3.5 0.75 -20" radius="0.12" height="1.5" material="color: #5D4037"></a-cylinder>
+  <a-cone position="3.5 2.5 -20" radius-bottom="1" radius-top="0" height="2" material="color: #388E3C"></a-cone>
+
+
+  <!-- === STREET LAMPS === -->
+  <a-cylinder position="-4 1.5 -6" radius="0.05" height="3" material="color: #424242; metalness: 0.8; roughness: 0.2"></a-cylinder>
+  <a-sphere position="-4 3 -6" radius="0.15" material="color: #FFF9C4; emissive: #FFF176; emissiveIntensity: 0.8"></a-sphere>
+  <a-light type="point" color="#FFF9C4" intensity="0.4" position="-4 3 -6" distance="6"></a-light>
+
+  <a-cylinder position="4 1.5 -6" radius="0.05" height="3" material="color: #424242; metalness: 0.8; roughness: 0.2"></a-cylinder>
+  <a-sphere position="4 3 -6" radius="0.15" material="color: #FFF9C4; emissive: #FFF176; emissiveIntensity: 0.8"></a-sphere>
+  <a-light type="point" color="#FFF9C4" intensity="0.4" position="4 3 -6" distance="6"></a-light>
+
+  <a-cylinder position="-4 1.5 -18" radius="0.05" height="3" material="color: #424242; metalness: 0.8; roughness: 0.2"></a-cylinder>
+  <a-sphere position="-4 3 -18" radius="0.15" material="color: #FFF9C4; emissive: #FFF176; emissiveIntensity: 0.8"></a-sphere>
+  <a-light type="point" color="#FFF9C4" intensity="0.4" position="-4 3 -18" distance="6"></a-light>
+
+  <a-cylinder position="4 1.5 -18" radius="0.05" height="3" material="color: #424242; metalness: 0.8; roughness: 0.2"></a-cylinder>
+  <a-sphere position="4 3 -18" radius="0.15" material="color: #FFF9C4; emissive: #FFF176; emissiveIntensity: 0.8"></a-sphere>
+  <a-light type="point" color="#FFF9C4" intensity="0.4" position="4 3 -18" distance="6"></a-light>
+
+
+  <!-- === VALUE CHARACTERS (Wesen) === -->
+
+  <!-- Sidq – Ehrlichkeit (Gold) -->
+  <a-entity id="char-sidq" position="5 0 -10">
+    <!-- Body -->
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #FFD700; emissive: #FFA500; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <!-- Eyes -->
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <!-- Star halo -->
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #FFD700; emissive: #FFD700; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear"></a-torus>
+    <!-- Glow light -->
+    <a-light type="point" color="#FFD700" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <!-- Label -->
+    <a-text value="✨ Sidq\nEhrlichkeit" position="0 2.5 0" align="center" color="#FFD700"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1500; easing: easeInOutSine"></a-text>
+    <!-- Bounce animation -->
+    <a-animation attribute="position" from="5 0 -10" to="5 0.3 -10"
+      direction="alternate" repeat="indefinite" dur="1200" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+  <!-- Rahma – Barmherzigkeit (Green) -->
+  <a-entity id="char-rahma" position="-8 0 -15">
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #00C853; emissive: #69F0AE; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #00C853; emissive: #00C853; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 3500; easing: linear"></a-torus>
+    <a-light type="point" color="#00C853" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <a-text value="💚 Rahma\nBarmherzigkeit" position="0 2.5 0" align="center" color="#00C853"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1700; easing: easeInOutSine"></a-text>
+    <a-animation attribute="position" from="-8 0 -15" to="-8 0.3 -15"
+      direction="alternate" repeat="indefinite" dur="1400" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+  <!-- Sabr – Geduld (Purple) -->
+  <a-entity id="char-sabr" position="12 0 -5">
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #7C4DFF; emissive: #B388FF; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #7C4DFF; emissive: #7C4DFF; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-torus>
+    <a-light type="point" color="#7C4DFF" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <a-text value="🌙 Sabr\nGeduld" position="0 2.5 0" align="center" color="#B388FF"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1600; easing: easeInOutSine"></a-text>
+    <a-animation attribute="position" from="12 0 -5" to="12 0.3 -5"
+      direction="alternate" repeat="indefinite" dur="1300" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+  <!-- Shukr – Dankbarkeit (Orange) -->
+  <a-entity id="char-shukr" position="-3 0 -20">
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #FF6F00; emissive: #FFD740; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #FF6F00; emissive: #FFD740; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 2800; easing: linear"></a-torus>
+    <a-light type="point" color="#FF6F00" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <a-text value="🌟 Shukr\nDankbarkeit" position="0 2.5 0" align="center" color="#FFD740"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1800; easing: easeInOutSine"></a-text>
+    <a-animation attribute="position" from="-3 0 -20" to="-3 0.3 -20"
+      direction="alternate" repeat="indefinite" dur="1100" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+  <!-- Ikram – Respekt (Blue) -->
+  <a-entity id="char-ikram" position="0 0 -8">
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #0091EA; emissive: #40C4FF; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #0091EA; emissive: #40C4FF; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 3200; easing: linear"></a-torus>
+    <a-light type="point" color="#0091EA" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <a-text value="💙 Ikram\nRespekt" position="0 2.5 0" align="center" color="#40C4FF"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1400; easing: easeInOutSine"></a-text>
+    <a-animation attribute="position" from="0 0 -8" to="0 0.3 -8"
+      direction="alternate" repeat="indefinite" dur="1250" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+  <!-- Amanah – Vertrauen (Red) -->
+  <a-entity id="char-amanah" position="-15 0 -3">
+    <a-sphere position="0 1.2 0" radius="0.45"
+      material="color: #D50000; emissive: #FF5252; emissiveIntensity: 0.5; roughness: 0.3"></a-sphere>
+    <a-sphere position="0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.38" radius="0.08"
+      material="color: #FFFFFF; roughness: 0.1"></a-sphere>
+    <a-sphere position="0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-sphere position="-0.18 1.35 0.44" radius="0.04"
+      material="color: #212121; roughness: 0.1"></a-sphere>
+    <a-torus position="0 1.8 0" radius="0.6" radius-tubular="0.04"
+      material="color: #D50000; emissive: #FF5252; emissiveIntensity: 0.8; shader: flat"
+      animation="property: rotation; to: 0 360 0; loop: true; dur: 3600; easing: linear"></a-torus>
+    <a-light type="point" color="#D50000" intensity="0.6" position="0 1.2 0" distance="4"></a-light>
+    <a-text value="🔑 Amanah\nVertrauen" position="0 2.5 0" align="center" color="#FF5252"
+      width="3" font="roboto"
+      animation="property: position; from: 0 2.5 0; to: 0 2.7 0; dir: alternate; loop: true; dur: 1550; easing: easeInOutSine"></a-text>
+    <a-animation attribute="position" from="-15 0 -3" to="-15 0.3 -3"
+      direction="alternate" repeat="indefinite" dur="1350" easing="easeInOutSine"></a-animation>
+  </a-entity>
+
+
+  <!-- === DECORATIVE ELEMENTS === -->
+  <!-- Bench near school -->
+  <a-box position="-5 0.3 -22" width="1.5" height="0.1" depth="0.5"
+    material="color: #8D6E63; roughness: 0.8"></a-box>
+  <a-box position="-5 0.15 -22.2" width="1.5" height="0.3" depth="0.08"
+    material="color: #795548; roughness: 0.8"></a-box>
+  <a-box position="-5 0.15 -21.8" width="1.5" height="0.3" depth="0.08"
+    material="color: #795548; roughness: 0.8"></a-box>
+
+  <!-- Flower patches -->
+  <a-sphere position="6 0.3 -23" radius="0.3"
+    material="color: #FF80AB; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+  <a-sphere position="6.5 0.3 -23.5" radius="0.25"
+    material="color: #FF80AB; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+  <a-sphere position="5.5 0.3 -24" radius="0.28"
+    material="color: #FFE57F; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+  <a-sphere position="-6 0.3 -23" radius="0.3"
+    material="color: #80D8FF; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+  <a-sphere position="-6.5 0.3 -23.5" radius="0.25"
+    material="color: #80D8FF; shader: flat; opacity: 0.9; transparent: true"></a-sphere>
+
+  <!-- Quran quote on a board near school -->
+  <a-box position="5 1.5 -23" width="3.5" height="1.5" depth="0.1"
+    material="color: #1A237E; roughness: 0.5"></a-box>
+  <a-text value="'Lies! Im Namen deines\nHerren, der erschaffen hat.'\n(Quran 96:1)"
+    position="5 1.5 -22.9"
+    align="center" color="#FFD740" width="3.5"
+    font="roboto"
+    wrap-count="25"></a-text>
+
+
+  <!-- === PLAYER CAMERA === -->
+  <a-entity
+    id="player-camera"
+    camera
+    look-controls
+    wasd-controls="acceleration: 20; fly: false"
+    position="0 1.6 0"
+  >
+    <!-- Crosshair -->
+    <a-ring
+      position="0 0 -1"
+      radius-inner="0.01"
+      radius-outer="0.015"
+      material="color: white; shader: flat; opacity: 0.6; transparent: true"
+    ></a-ring>
+  </a-entity>
+
+</a-scene>
+
+
+<!-- ═══════════════════════════════════════════════
+     SCRIPTS
+═══════════════════════════════════════════════ -->
+<script src="src/game.js"></script>
+
+</body>
+</html>
